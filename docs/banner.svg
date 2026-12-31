@@ -18,7 +18,7 @@
 <rect x="0" y="0" width="1280" height="36" fill="#46f2a0" opacity="0.06" class="scan" style="animation:scan 7s linear infinite"/>
 <rect x="0" y="0" width="8" height="320" fill="#46f2a0"/>
 <rect x="8" y="300" width="1272" height="2" fill="url(#fade)"/>
-<g transform="translate(1060 76) scale(2.6)"><g fill="none" stroke="#46f2a0" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect x="10" y="6" width="44" height="52" rx="5"/><rect x="18" y="14" width="14" height="16" rx="2"/><path d="M36 18 L46 18 M36 24 L44 24 M18 38 L46 38 M18 46 L40 46"/></g></g>
+<g transform="translate(1060 76) scale(2.6)"><g fill="none" stroke="#46f2a0" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="5" width="46" height="54" rx="5"/><rect x="15" y="12" width="16" height="18" rx="2"/><circle cx="23" cy="19" r="3" fill="#46f2a0" stroke="none"/><path d="M17 26 C 20 23, 26 23, 29 26" opacity="0.8"/><path d="M36 15 L48 15 M36 21 L46 21 M36 27 L47 27"/><path d="M14 38 L50 38 M14 44 L50 44" stroke-dasharray="3 2" opacity="0.75"/><path d="M14 50 L50 50" stroke-dasharray="3 2" opacity="0.75"/><rect x="34" y="30" width="12" height="5" rx="1" fill="#ffb347" stroke="none"/></g></g>
 <rect width="1280" height="320" filter="url(#noise)" opacity="0.035"/>
 <text x="64" y="72" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" letter-spacing="3" fill="#7d92a3">BLOOD · ZERO DEPS · AGENT TOOLBOX</text>
 <text x="64" y="156" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="58" font-weight="700" fill="#e8f1f2">apass</text>
@@ -32,6 +32,6 @@
 <text x="250" y="256" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="14" fill="#46f2a0">identity</text>
 <rect x="343" y="236" width="53" height="30" rx="15" fill="#0d141c" stroke="#46f2a0" stroke-width="1.5"/>
 <text x="357" y="256" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="14" fill="#46f2a0">cli</text>
-<text x="1216" y="292" text-anchor="end" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="12" fill="#7d92a3">v0.3.0</text>
+<text x="1216" y="292" text-anchor="end" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="12" fill="#7d92a3">v0.4.0</text>
 </g>
 </svg>
