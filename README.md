@@ -10,6 +10,12 @@
 
 `apass` creates, reads and verifies agent identity cards that any vCard reader understands, with `X-AGENT-*` extensions for the things an agent actually needs to declare: profile, tools, capabilities, endpoint, model, notes. A built-in **FNV-1a 64 integrity checksum** catches accidental edits (it is not a cryptographic signature). Long values are folded at 75 octets per the vCard spec.
 
+## Demo
+
+<p align="center"><img src="docs/demo.svg" alt="apass terminal demo" width="100%"></p>
+
+<p align="center"><img src="docs/flow.svg" alt="apass pipeline" width="100%"></p>
+
 ## Build and run
 
 ```sh
