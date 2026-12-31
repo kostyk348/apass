@@ -1,0 +1,470 @@
+/// apass — agent passport: vCard 4.0-compatible identity cards for AI agents, written in Blood.
+/// Zero dependencies (std only): parse, create, verify (FNV-1a 64 integrity checksum), show, export JSON.
+namespace apass
+
+const VERSION: str = "0.1.0"
+
+const USAGE: str = """
+apass — agent passport: vCard 4.0 identity cards for AI agents (zero dependencies)
+
+Usage:
+  apass new --name N [--id ID] [--role R] [--org O] [--profile P] [--tools a,b]
+            [--caps fs,net] [--endpoint E] [--model M] [--note S] -o FILE
+  apass show FILE
+  apass verify FILE
+  apass sign FILE
+  apass json FILE
+  apass help | --version
+
+The card is a standard vCard 4.0 (BEGIN:VCARD / VERSION:4.0 / FN / UID / END:VCARD) with
+X-AGENT-* extensions: PROFILE, TOOLS, CAPS, ENDPOINT, MODEL, NOTE and CHECKSUM (FNV-1a 64
+over the canonical lines, not a cryptographic signature). Long lines are folded at 75 octets.
+"""
+
+@derive(std.Eq)
+pub struct Fail {
+    pub message: str,
+}
+
+pub fn fail_msg(m: str) -> Fail {
+    Fail { message: m.clone() }
+}
+
+/// Ordered vCard properties: (KEY, value).
+pub struct Card {
+    pub props: Vec<(str, str)>,
+}
+
+pub fn default_id() -> str needs { std.sys.Env } {
+    match std.sys.Env.var("USER") {
+        .Some(u) => if u.is_empty() { "agent".clone() } else { u.trim() },
+        .None => "agent".clone(),
+    }
+}
+
+fn is_agent_key(k: str) -> bool {
+    k == "FN" || k == "UID" || k == "ORG" || k == "TITLE" || k == "N" || std.text.starts_with(k.clone(), "X-AGENT-")
+}
+
+/// Canonical text of the properties used for the checksum (all lines except BEGIN/END/VERSION/CHECKSUM).
+pub fn canonical(c: Card) -> str {
+    let out = ""
+    for p in c.props {
+        if p.0 != "VERSION" && p.0 != "X-AGENT-CHECKSUM" {
+            out.push("${p.0}:${p.1}\n")
+        }
+    }
+    out
+}
+
+/// FNV-1a 64-bit checksum of the canonical text, 16 lowercase hex digits.
+@overflow(wrap)
+pub fn checksum(c: Card) -> str {
+    let text: str = canonical(c.clone())
+    let bytes: [u8] = text
+    let h: u64 = 0xcbf29ce484222325u64
+    let i: u64 = 0u64
+    while i < bytes.len() {
+        h = (h ^ bytes[i].to_u64()) * 0x100000001b3u64
+        i += 1u64
+    }
+    let raw: [u8; 8] = [(h >> 56u64).to_u8(), (h >> 48u64).to_u8(), (h >> 40u64).to_u8(), (h >> 32u64).to_u8(), (h >> 24u64).to_u8(), (h >> 16u64).to_u8(), (h >> 8u64).to_u8(), h.to_u8()]
+    let hex = ""
+    std.enc.push_hex(mut hex, raw, 8u64)
+    hex
+}
+
+/// Fold a property line at 75 octets (continuation lines start with one space).
+pub fn fold_line(line: str) -> str {
+    if line.len <= 75u64 {
+        return "${line}\n"
+    }
+    let out = ""
+    let bytes: [u8] = line
+    let pos: u64 = 0u64
+    let first: bool = true
+    while pos < bytes.len() {
+        let budget: u64 = if first { 75u64 } else { 74u64 }
+        let end: u64 = if pos + budget > bytes.len() { bytes.len() } else { pos + budget }
+        // never cut inside a UTF-8 sequence
+        let cut: u64 = std.text.floor_char_boundary(line.clone(), end)
+        let take: u64 = if cut > pos { cut } else { end }
+        if !first {
+            out.push(" ")
+        }
+        out.push(line[pos..take].clone())
+        out.push("\n")
+        pos = take
+        first = false
+    }
+    out
+}
+
+/// Serialize a card as a vCard 4.0 text (folded lines, fresh checksum).
+pub fn serialize(c: Card) -> str {
+    let out = "BEGIN:VCARD\nVERSION:4.0\n"
+    for p in c.props {
+        if p.0 != "VERSION" && p.0 != "X-AGENT-CHECKSUM" {
+            out.push(fold_line("${p.0}:${p.1}".clone()))
+        }
+    }
+    out.push(fold_line("X-AGENT-CHECKSUM:FNV1A64:${checksum(c.clone())}".clone()))
+    out.push("END:VCARD\n")
+    out
+}
+
+/// Unfold and parse a vCard text: returns (card, problems).
+pub fn parse_card(text: str) -> Result<Card, Fail> {
+    let norm: str = std.text.replace(text.clone(), "\r\n", "\n")
+    let raw: Vec<str> = std.text.split(norm, "\n")
+    let lines = Vec.new<str>()
+    for l in raw {
+        if std.text.starts_with(l.clone(), " ") || std.text.starts_with(l.clone(), "\t") {
+            if lines.len() == 0u64 {
+                return .Err(fail_msg("continuation line before any property"))
+            }
+            let idx: u64 = lines.len() - 1u64
+            lines[idx] = "${lines[idx]}${std.text.trim_start(l.clone())}".clone()
+        } else if !std.text.trim(l.clone()).is_empty() {
+            lines.push(std.text.trim(l.clone()))
+        }
+    }
+    if lines.len() < 3u64 || lines[0] != "BEGIN:VCARD" || lines[lines.len() - 1u64] != "END:VCARD" {
+        return .Err(fail_msg("not a vCard: expected BEGIN:VCARD ... END:VCARD"))
+    }
+    let props = Vec.new<(str, str)>()
+    let i: u64 = 1u64
+    while i < lines.len() - 1u64 {
+        let line: str = lines[i].clone()
+        let colon_r: Result<u64, Fail> = try {
+            .Ok(std.text.find(line.clone(), ":")?)
+        } catch {
+            std.NotFound { .. } => .Err(fail_msg("property without ':' at line ${i + 1u64}: $line")),
+        }
+        let colon: u64 = match colon_r {
+            .Ok(v) => v,
+            .Err(e) => { return .Err(e) }
+        }
+        let key: str = line[0..colon].clone()
+        // strip group prefix (item1.TEL -> TEL)
+        let dot_r: Result<u64, Fail> = try {
+            .Ok(std.text.find(key.clone(), ".")?)
+        } catch {
+            std.NotFound { .. } => .Err(fail_msg("no dot")),
+        }
+        match dot_r {
+            .Ok(d) => { key = key[d + 1u64..key.len()].clone() }
+            .Err(_) => (),
+        }
+        let value: str = line[colon + 1u64..line.len()].clone()
+        props.push((std.text.upper(key.clone()), value))
+        i += 1u64
+    }
+    .Ok(Card { props: props })
+}
+
+/// Check a card: required fields, version, checksum; returns the list of problems.
+pub fn verify_card(c: Card) -> Vec<str> {
+    let problems = Vec.new<str>()
+    let version: str = field(c.clone(), "VERSION")
+    if version != "4.0" {
+        problems.push("VERSION must be 4.0 (found '${version}')")
+    }
+    if field(c.clone(), "FN").is_empty() {
+        problems.push("FN (full name) is missing")
+    }
+    let uid: str = field(c.clone(), "UID")
+    if !std.text.starts_with(uid.clone(), "urn:agent:") {
+        problems.push("UID must start with urn:agent: (found '${uid}')")
+    }
+    let stored: str = field(c.clone(), "X-AGENT-CHECKSUM")
+    if stored.is_empty() {
+        problems.push("X-AGENT-CHECKSUM is missing")
+    } else {
+        let want: str = "FNV1A64:${checksum(c.clone())}"
+        if stored != want {
+            problems.push("checksum mismatch: stored '${stored}', computed '${want}'")
+        }
+    }
+    problems
+}
+
+fn field(c: Card, key: str) -> str {
+    for p in c.props {
+        if p.0 == key {
+            return p.1.clone()
+        }
+    }
+    ""
+}
+
+fn opt(v: Option<str>, fallback: str) -> str {
+    match v {
+        .Some(s) => s.clone(),
+        .None => fallback.clone(),
+    }
+}
+
+fn read_text(path: str) -> Result<str, Fail> needs { std.sys.Fs } {
+    try {
+        .Ok(std.sys.Fs.read_text(path.clone())?)
+    } catch {
+        std.sys.IoError { .. } => .Err(fail_msg("cannot read $path")),
+        std.Malformed { .. } => .Err(fail_msg("$path is not valid UTF-8")),
+    }
+}
+
+fn write_text(path: str, text: str) -> Result<(), Fail> needs { std.sys.Fs } {
+    let bytes: [u8] = text
+    try {
+        std.sys.Fs.write_atomic(path.clone(), bytes)?
+        .Ok(())
+    } catch {
+        std.sys.IoError { .. } => .Err(fail_msg("cannot write $path")),
+    }
+}
+
+fn emit(text: str) -> u8 needs { std.sys.Stdio } {
+    if text.is_empty() {
+        return 0u8
+    }
+    try {
+        std.sys.Stdio.write_out(text)?
+        0u8
+    } catch {
+        std.sys.IoError { .. } => 1u8,
+    }
+}
+
+fn json_escape(s: str) -> str {
+    std.json.encode(s.clone())
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host, std.os.Libc } {
+        let args: Vec<str> = std.os.args()
+        if args.len() == 0u64 {
+            std.sys.Stdio.eprintln(USAGE)
+            return 2u8
+        }
+        let cmd: str = args[0].clone()
+        if cmd == "help" || cmd == "--help" || cmd == "-h" {
+            return emit(USAGE)
+        }
+        if cmd == "--version" || cmd == "-V" {
+            return emit("apass ${VERSION}\n")
+        }
+        if cmd == "new" {
+            let name: str = ""
+            let id: str = default_id()
+            let role: str = ""
+            let org: str = ""
+            let profile: str = ""
+            let tools: str = ""
+            let caps: str = ""
+            let endpoint: str = ""
+            let model: str = ""
+            let note: str = ""
+            let out_file: str = ""
+            let i: u64 = 1u64
+            while i < args.len() {
+                let a: str = args[i].clone()
+                if i + 1 >= args.len() {
+                    std.sys.Stdio.eprintln("apass: $a needs a value")
+                    return 2u8
+                }
+                let v: str = args[i + 1].clone()
+                if a == "--name" {
+                    name = v
+                } else if a == "--id" {
+                    id = v
+                } else if a == "--role" {
+                    role = v
+                } else if a == "--org" {
+                    org = v
+                } else if a == "--profile" {
+                    profile = v
+                } else if a == "--tools" {
+                    tools = v
+                } else if a == "--caps" {
+                    caps = v
+                } else if a == "--endpoint" {
+                    endpoint = v
+                } else if a == "--model" {
+                    model = v
+                } else if a == "--note" {
+                    note = v
+                } else if a == "-o" {
+                    out_file = v
+                } else {
+                    std.sys.Stdio.eprintln("apass: unknown flag $a")
+                    return 2u8
+                }
+                i += 2u64
+            }
+            if name.is_empty() || out_file.is_empty() {
+                std.sys.Stdio.eprintln("apass: new needs --name and -o FILE")
+                return 2u8
+            }
+            let props = Vec.new<(str, str)>()
+            props.push(("VERSION".clone(), "4.0".clone()))
+            props.push(("FN".clone(), name.clone()))
+            props.push(("UID".clone(), "urn:agent:${id}".clone()))
+            if !role.is_empty() {
+                props.push(("TITLE".clone(), role.clone()))
+            }
+            if !org.is_empty() {
+                props.push(("ORG".clone(), org.clone()))
+            }
+            if !profile.is_empty() {
+                props.push(("X-AGENT-PROFILE".clone(), profile.clone()))
+            }
+            if !tools.is_empty() {
+                props.push(("X-AGENT-TOOLS".clone(), tools.clone()))
+            }
+            if !caps.is_empty() {
+                props.push(("X-AGENT-CAPS".clone(), caps.clone()))
+            }
+            if !endpoint.is_empty() {
+                props.push(("X-AGENT-ENDPOINT".clone(), endpoint.clone()))
+            }
+            if !model.is_empty() {
+                props.push(("X-AGENT-MODEL".clone(), model.clone()))
+            }
+            if !note.is_empty() {
+                props.push(("X-AGENT-NOTE".clone(), note.clone()))
+            }
+            let card = Card { props: props }
+            let text: str = serialize(card.clone())
+            match write_text(out_file.clone(), text.clone()) {
+                .Ok(_) => return emit("wrote ${out_file} (${text.len()} bytes, checksum ${checksum(card)})\n"),
+                .Err(e) => {
+                    std.sys.Stdio.eprintln("apass: ${e.message}")
+                    return 1u8
+                }
+            }
+        }
+        if args.len() < 2u64 {
+            std.sys.Stdio.eprintln("apass: $cmd needs a FILE")
+            return 2u8
+        }
+        let path: str = args[1].clone()
+        let text: str = match read_text(path.clone()) {
+            .Ok(v) => v,
+            .Err(e) => {
+                std.sys.Stdio.eprintln("apass: ${e.message}")
+                return 1u8
+            }
+        }
+        let card_r: Result<Card, Fail> = parse_card(text.clone())
+        let card: Card = match card_r {
+            .Ok(v) => v,
+            .Err(e) => {
+                std.sys.Stdio.eprintln("apass: ${e.message}")
+                return 1u8
+            }
+        }
+        if cmd == "show" {
+            let out = ""
+            out.push("FN: ${field(card.clone(), "FN")}\n")
+            out.push("UID: ${field(card.clone(), "UID")}\n")
+            for key in ["TITLE".clone(), "ORG".clone(), "X-AGENT-PROFILE".clone(), "X-AGENT-TOOLS".clone(), "X-AGENT-CAPS".clone(), "X-AGENT-ENDPOINT".clone(), "X-AGENT-MODEL".clone(), "X-AGENT-NOTE".clone(), "X-AGENT-CHECKSUM".clone()] {
+                let v: str = field(card.clone(), key.clone())
+                if !v.is_empty() {
+                    out.push("${key}: ${v}\n")
+                }
+            }
+            return emit(out)
+        }
+        if cmd == "verify" {
+            let problems: Vec<str> = verify_card(card.clone())
+            if problems.len() == 0u64 {
+                return emit("ok: ${field(card.clone(), "FN")} (${field(card.clone(), "UID")}), checksum valid\n")
+            }
+            let joined: str = std.text.join(problems.clone(), "\n")
+            std.sys.Stdio.eprintln("apass: verification failed (${problems.len()} problems):\n${joined}")
+            return 1u8
+        }
+        if cmd == "sign" {
+            let fresh: str = serialize(card.clone())
+            match write_text(path.clone(), fresh.clone()) {
+                .Ok(_) => return emit("signed ${path}: checksum ${checksum(card)}\n"),
+                .Err(e) => {
+                    std.sys.Stdio.eprintln("apass: ${e.message}")
+                    return 1u8
+                }
+            }
+        }
+        if cmd == "json" {
+            let out = "{"
+            let first: bool = true
+            for p in card.props {
+                if p.0 != "X-AGENT-CHECKSUM" && p.0 != "VERSION" {
+                    if !first {
+                        out.push(",")
+                    }
+                    first = false
+                    out.push("${json_escape(p.0.clone())}:${json_escape(p.1.clone())}")
+                }
+            }
+            out.push(",\"checksum\":${json_escape(checksum(card.clone()))}}\n")
+            return emit(out)
+        }
+        std.sys.Stdio.eprintln("apass: unknown command '$cmd' (try: apass help)")
+        2u8
+    }
+}
+
+test "fold_line folds long lines at 75 octets and parse_card unfolds them" {
+    let long: str = "X-AGENT-NOTE:${"abcdefghij".clone()}${"abcdefghij".clone()}${"abcdefghij".clone()}${"abcdefghij".clone()}${"abcdefghij".clone()}${"abcdefghij".clone()}${"abcdefghij".clone()}${"abcdefghij".clone()}"
+    let folded: str = fold_line(long.clone())
+    let lines: Vec<str> = std.text.split(folded.clone(), "\n")
+    assert lines[0].len == 75u64
+    assert std.text.starts_with(lines[1].clone(), " ")
+    let card = Card { props: [("VERSION".clone(), "4.0".clone()), ("FN".clone(), "t".clone()), ("UID".clone(), "urn:agent:t".clone()), ("X-AGENT-NOTE".clone(), long[13..long.len()].clone())].to_vec() }
+    let text: str = serialize(card.clone())
+    let back: Card = parse_card(text)?
+    assert field(back, "X-AGENT-NOTE") == long[13..long.len()].clone()
+}
+
+test "serialize produces vCard 4.0 with a valid checksum; tampering is detected" {
+    let card = Card {
+        props: [
+            ("VERSION".clone(), "4.0".clone()),
+            ("FN".clone(), "Forgessa".clone()),
+            ("UID".clone(), "urn:agent:forgessa".clone()),
+            ("TITLE".clone(), "App Builder".clone()),
+            ("X-AGENT-CAPS".clone(), "fs,net".clone()),
+        ].to_vec(),
+    }
+    let text: str = serialize(card.clone())
+    assert std.text.starts_with(text.clone(), "BEGIN:VCARD\nVERSION:4.0\nFN:Forgessa\nUID:urn:agent:forgessa\n")
+    assert std.text.ends_with(text.clone(), "END:VCARD\n")
+    let parsed: Card = parse_card(text)?
+    assert verify_card(parsed.clone()).len() == 0u64
+    let tampered: Card = parse_card(std.text.replace(text.clone(), "fs,net", "fs,net,proc"))?
+    let problems: Vec<str> = verify_card(tampered)
+    assert problems.len() == 1u64
+    assert std.text.contains(problems[0].clone(), "checksum mismatch")
+}
+
+test "verify_card reports missing fields and bad uid" {
+    let text = "BEGIN:VCARD\nVERSION:3.0\nUID:forgessa\nEND:VCARD\n"
+    let card: Card = parse_card(text)?
+    let problems: Vec<str> = verify_card(card)
+    let joined: str = std.text.join(problems, "\n")
+    assert std.text.contains(joined.clone(), "VERSION must be 4.0")
+    assert std.text.contains(joined.clone(), "FN (full name) is missing")
+    assert std.text.contains(joined.clone(), "UID must start with urn:agent:")
+    assert std.text.contains(joined.clone(), "X-AGENT-CHECKSUM is missing")
+}
+
+test "parse_card rejects non-vCards and unfolding joins continuation lines" {
+    match parse_card("hello".clone()) {
+        .Ok(_) => assert false,
+        .Err(e) => assert std.text.contains(e.message, "not a vCard"),
+    }
+    let text = "BEGIN:VCARD\nVERSION:4.0\nFN:Folded\n Name\nUID:urn:agent:x\nEND:VCARD\n"
+    let card: Card = parse_card(text)?
+    assert field(card, "FN") == "FoldedName"
+}
