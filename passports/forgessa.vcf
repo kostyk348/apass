@@ -1,0 +1,15 @@
+BEGIN:VCARD
+VERSION:4.0
+FN:Forgessa
+UID:urn:agent:forgessa
+TITLE:App Builder
+ORG:Information search
+X-AGENT-PROFILE:forgessa
+X-AGENT-TOOLS:bsvg,bloom,bfm,bedit,bsed,bawk,agent-sidecar
+X-AGENT-CAPS:fs,net,proc
+X-AGENT-ENDPOINT:unix:/run/tadd.sock
+X-AGENT-MODEL:deepseek-v4.1-flash
+X-AGENT-NOTE:Builds working apps from museum finds: Blood repos with tests,
+  smokes and releases.
+X-AGENT-CHECKSUM:FNV1A64:8ecf6055ca980726
+END:VCARD

@@ -1,0 +1,15 @@
+BEGIN:VCARD
+VERSION:4.0
+FN:Chartessa
+UID:urn:agent:chartessa
+TITLE:Showcase and stacks
+ORG:Lost tech museum
+X-AGENT-PROFILE:chartessa
+X-AGENT-TOOLS:bsvg,bscreen
+X-AGENT-CAPS:fs
+X-AGENT-ENDPOINT:fs:/home/lain/.hermes/profiles/libraressa/workspace/lost-t
+ ech-museum/stacks
+X-AGENT-MODEL:deepseek-v4.1-flash
+X-AGENT-NOTE:Builds card showcases and stacks/ for the museum.
+X-AGENT-CHECKSUM:FNV1A64:ef1e62326fd15ecb
+END:VCARD

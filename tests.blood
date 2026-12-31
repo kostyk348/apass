@@ -1,0 +1,143 @@
+// tests.blood — unit tests for apass (vCard 4.0 agent passports).
+namespace apass
+
+fn card_ok() -> Card {
+    let props = Vec.new<(str, str)>()
+    props.push(("VERSION".clone(), "4.0".clone()))
+    props.push(("FN".clone(), "Forgessa".clone()))
+    props.push(("UID".clone(), "urn:agent:forgessa".clone()))
+    props.push(("TITLE".clone(), "App Builder".clone()))
+    props.push(("X-AGENT-PROFILE".clone(), "forgessa".clone()))
+    Card { props: props }
+}
+
+fn signed_card() -> Card {
+    let c: Card = card_ok()
+    let with_cs = Vec.new<(str, str)>()
+    for p in c.props.clone() {
+        with_cs.push((p.0.clone(), p.1.clone()))
+    }
+    with_cs.push(("X-AGENT-CHECKSUM".clone(), "FNV1A64:${checksum(c.clone())}".clone()))
+    Card { props: with_cs }
+}
+
+test "checksum is 16 hex chars, stable and content-sensitive" {
+    let a: Card = card_ok()
+    let h1: str = checksum(a.clone())
+    let h2: str = checksum(a.clone())
+    assert h1.len() == 16u64
+    assert h1 == h2
+    let props = Vec.new<(str, str)>()
+    props.push(("VERSION".clone(), "4.0".clone()))
+    props.push(("FN".clone(), "Libraressa".clone()))
+    props.push(("UID".clone(), "urn:agent:libraressa".clone()))
+    let b: Card = Card { props: props }
+    assert checksum(b) != h1
+}
+
+test "serialize wraps the card and parse_card round-trips every property" {
+    let c: Card = card_ok()
+    let text: str = serialize(c.clone())
+    assert std.text.starts_with(text.clone(), "BEGIN:VCARD\n")
+    assert std.text.contains(text.clone(), "END:VCARD\n")
+    match parse_card(text.clone()) {
+        .Ok(back) => {
+            assert field(back.clone(), "FN".clone()) == "Forgessa"
+            assert field(back.clone(), "UID".clone()) == "urn:agent:forgessa"
+            assert field(back.clone(), "X-AGENT-PROFILE".clone()) == "forgessa"
+            assert back.props.len() >= 5u64
+        }
+        .Err(_) => { assert false }
+    }
+}
+
+test "parse_card rejects text that is not a vCard" {
+    match parse_card("hello\n".clone()) {
+        .Ok(_) => { assert false }
+        .Err(e) => { assert e.message.len() > 0u64 }
+    }
+}
+
+test "verify_card accepts a signed card" {
+    let probs: Vec<str> = verify_card(signed_card())
+    assert probs.len() == 0u64
+}
+
+test "verify_card reports bad version and missing checksum" {
+    let bad = Vec.new<(str, str)>()
+    bad.push(("VERSION".clone(), "3.0".clone()))
+    bad.push(("FN".clone(), "Nobody".clone()))
+    bad.push(("UID".clone(), "urn:agent:x".clone()))
+    let probs: Vec<str> = verify_card(Card { props: bad })
+    assert probs.len() >= 2u64
+    let joined: str = std.text.join(probs, " | ")
+    assert std.text.contains(joined.clone(), "VERSION must be 4.0")
+    assert std.text.contains(joined.clone(), "X-AGENT-CHECKSUM is missing")
+}
+
+test "verify_card flags a tampered checksum" {
+    let props = Vec.new<(str, str)>()
+    props.push(("VERSION".clone(), "4.0".clone()))
+    props.push(("FN".clone(), "Forgessa".clone()))
+    props.push(("UID".clone(), "urn:agent:forgessa".clone()))
+    props.push(("X-AGENT-CHECKSUM".clone(), "FNV1A64:0000000000000000".clone()))
+    let probs: Vec<str> = verify_card(Card { props: props })
+    assert probs.len() == 1u64
+    let joined: str = std.text.join(probs, " | ")
+    assert std.text.contains(joined.clone(), "checksum mismatch")
+}
+
+test "fold_line keeps short lines and folds long lines with a leading space" {
+    let short: str = fold_line("FN:Forgessa".clone())
+    assert short == "FN:Forgessa\n"
+    let mut_long = Vec.new<u8>()
+    let i: u64 = 0u64
+    while i < 200u64 {
+        mut_long.push(97u8)
+        i += 1u64
+    }
+    let long_line: str = mut_long.to_str() ?? ""
+    let folded: str = fold_line("NOTE:${long_line}")
+    let parts: Vec<str> = std.text.split(folded.clone(), "\n")
+    assert parts.len() > 1u64
+    let p0: str = parts[0]
+    assert p0.len() <= 75u64
+    let p1: str = parts[1]
+    assert std.text.starts_with(p1.clone(), " ")
+    let unwrapped: str = std.text.trim_start(p1.clone())
+    assert unwrapped.len() <= 74u64
+}
+
+test "default_id falls back when USER is unset" {
+    provide { std.sys.Host } {
+        let id: str = default_id()
+        assert id.len() > 0u64
+    }
+}
+
+test "long note survives folding: spaces at the fold boundary are kept" {
+    let note_buf = Vec.new<u8>()
+    let i: u64 = 0u64
+    while i < 40u64 {
+        let chunk: str = "word ".clone()
+        let cb: [u8] = chunk.clone()
+        let j: u64 = 0u64
+        while j < cb.len() { note_buf.push(cb[j]); j += 1u64 }
+        i += 1u64
+    }
+    let note: str = note_buf.to_str() ?? ""
+    let props = Vec.new<(str, str)>()
+    props.push(("VERSION".clone(), "4.0".clone()))
+    props.push(("FN".clone(), "X".clone()))
+    props.push(("UID".clone(), "urn:agent:x".clone()))
+    props.push(("X-AGENT-NOTE".clone(), note.clone()))
+    let c: Card = Card { props: props }
+    let text: str = serialize(c.clone())
+    match parse_card(text.clone()) {
+        .Ok(back) => {
+            assert field(back.clone(), "X-AGENT-NOTE".clone()) == note
+            assert verify_card(back).len() == 0u64
+        }
+        .Err(_) => { assert false }
+    }
+}

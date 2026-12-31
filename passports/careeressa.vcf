@@ -1,0 +1,15 @@
+BEGIN:VCARD
+VERSION:4.0
+FN:Careeressa
+UID:urn:agent:careeressa
+TITLE:Job search
+ORG:Career
+X-AGENT-PROFILE:careeressa
+X-AGENT-TOOLS:bmail,jobtrack,cdigest
+X-AGENT-CAPS:net,fs,proc
+X-AGENT-ENDPOINT:fs:/home/lain/.hermes/profiles/careeressa/workspace
+X-AGENT-MODEL:deepseek-v4.1-flash
+X-AGENT-NOTE:Runs the job funnel: finds vacancies, writes English outreach 
+ through bmail.
+X-AGENT-CHECKSUM:FNV1A64:15fc21873c01dd5d
+END:VCARD

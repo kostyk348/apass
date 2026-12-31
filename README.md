@@ -106,3 +106,31 @@ Built for the Blood toolbox of this workspace: agents (libraressa, archivessa, c
 ## License
 
 MIT — see [LICENSE](LICENSE).
+
+## Passports for the whole team (v0.2.0)
+
+`scripts/mkpassports.sh ./target/apass passports` issues and verifies signed cards for every agent:
+
+| card | role | tools | endpoint |
+|---|---|---|---|
+| `passports/forgessa.vcf` | App Builder | bsvg, bloom, bfm, bedit, bsed, bawk, agent-sidecar | unix:/run/tadd.sock |
+| `passports/libraressa.vcf` | Information search | bweb, blood-browser | cdp:127.0.0.1:9222 |
+| `passports/archivessa.vcf` | Archive keeper | bmuse, bjq, bsvg | lost-tech-museum |
+| `passports/chartessa.vcf` | Showcase and stacks | bsvg, bscreen | museum/stacks |
+| `passports/careeressa.vcf` | Job search | bmail, jobtrack, cdigest | careeressa workspace |
+
+```
+wrote passports/forgessa.vcf (431 bytes, checksum 8ecf6055ca980726)
+…
+passports issued and verified: 5
+```
+
+### Two folding bugs fixed by issuing real cards
+
+1. `parse_card` unfolded continuation lines with `trim_start`, which ate the note's own leading space
+   (`" smokes"` → `"smokes"`) and broke the checksum.
+2. Non-continuation lines were `trim`-ed, so a note whose fold boundary landed on a space lost that
+   space too (`"finds and "` + `"provenance."` → `"finds andprovenance."`).
+
+Both are regression-tested (`long note survives folding: spaces at the fold boundary are kept`),
+and every issued card now passes `apass verify`. `blood test` — 13 tests.

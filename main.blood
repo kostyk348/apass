@@ -124,9 +124,9 @@ pub fn parse_card(text: str) -> Result<Card, Fail> {
                 return .Err(fail_msg("continuation line before any property"))
             }
             let idx: u64 = lines.len() - 1u64
-            lines[idx] = "${lines[idx]}${std.text.trim_start(l.clone())}".clone()
+            lines[idx] = "${lines[idx]}${strip_fold(l.clone())}".clone()
         } else if !std.text.trim(l.clone()).is_empty() {
-            lines.push(std.text.trim(l.clone()))
+            lines.push(l.clone())
         }
     }
     if lines.len() < 3u64 || lines[0] != "BEGIN:VCARD" || lines[lines.len() - 1u64] != "END:VCARD" {
@@ -467,4 +467,15 @@ test "parse_card rejects non-vCards and unfolding joins continuation lines" {
     let text = "BEGIN:VCARD\nVERSION:4.0\nFN:Folded\n Name\nUID:urn:agent:x\nEND:VCARD\n"
     let card: Card = parse_card(text)?
     assert field(card, "FN") == "FoldedName"
+}
+
+/// Drops exactly one leading folding space (or tab) — never trims the content's own whitespace.
+fn strip_fold(l: str) -> str {
+    let b: [u8] = l.clone()
+    if b.len() == 0u64 { return l.clone() }
+    if b[0] != 32u8 && b[0] != 9u8 { return l.clone() }
+    let out: Vec<u8> = []
+    let i: u64 = 1u64
+    while i < b.len() { out.push(b[i]); i += 1u64 }
+    out.to_str() ?? ""
 }

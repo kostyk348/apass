@@ -1,0 +1,15 @@
+BEGIN:VCARD
+VERSION:4.0
+FN:Libraressa
+UID:urn:agent:libraressa
+TITLE:Information search
+ORG:Information search
+X-AGENT-PROFILE:libraressa
+X-AGENT-TOOLS:bweb,blood-browser,blood-browser-page
+X-AGENT-CAPS:net,fs
+X-AGENT-ENDPOINT:cdp:127.0.0.1:9222
+X-AGENT-MODEL:deepseek-v4.1-flash
+X-AGENT-NOTE:Finds and brings ideas with quotes; keeps the lost-tech museum
+  populated.
+X-AGENT-CHECKSUM:FNV1A64:b824433ba76510a4
+END:VCARD

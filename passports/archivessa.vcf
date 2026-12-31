@@ -1,0 +1,16 @@
+BEGIN:VCARD
+VERSION:4.0
+FN:Archivessa
+UID:urn:agent:archivessa
+TITLE:Archive keeper
+ORG:Lost tech museum
+X-AGENT-PROFILE:archivessa
+X-AGENT-TOOLS:bmuse,bjq,bsvg
+X-AGENT-CAPS:fs
+X-AGENT-ENDPOINT:fs:/home/lain/.hermes/profiles/libraressa/workspace/lost-t
+ ech-museum
+X-AGENT-MODEL:deepseek-v4.1-flash
+X-AGENT-NOTE:Owns data/*.json of the lost-tech museum; publishes finds and 
+ provenance.
+X-AGENT-CHECKSUM:FNV1A64:702141b2afd5cd25
+END:VCARD
