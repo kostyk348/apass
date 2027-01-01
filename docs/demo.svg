@@ -9,15 +9,20 @@
 <circle cx="24" cy="19" r="6" fill="#ff5f6d"/><circle cx="44" cy="19" r="6" fill="#ffb347"/><circle cx="64" cy="19" r="6" fill="#46f2a0"/>
 <text x="380" y="24" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" fill="#7d92a3">apass</text>
 <path d="M0 38 L760 38" stroke="#1c2a38" stroke-width="1"/>
-<clipPath id="clip0"><rect x="22" y="58" width="521" height="26"><animate attributeName="width" values="0;521" dur="24000ms" begin="0ms" fill="freeze"/></rect></clipPath>
-<g clip-path="url(#clip0)"><text x="24" y="76" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="15" fill="#e8f1f2">$ apass new --name Forgessa --id forgessa -o forgessa.vcf</text></g>
-<rect x="545" y="61" width="9" height="19" fill="#46f2a0" class="blink" style="animation:blink 1s steps(1) infinite"/>
-<clipPath id="clip1"><rect x="22" y="88" width="539" height="26"><animate attributeName="width" values="0;539" dur="25000ms" begin="350ms" fill="freeze"/></rect></clipPath>
-<g clip-path="url(#clip1)"><text x="24" y="106" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="15" fill="#7d92a3">  wrote forgessa.vcf (441 bytes, checksum 0f4c2a9b7e1d3a55)</text></g>
-<clipPath id="clip2"><rect x="22" y="118" width="251" height="26"><animate attributeName="width" values="0;251" dur="12000ms" begin="700ms" fill="freeze"/></rect></clipPath>
-<g clip-path="url(#clip2)"><text x="24" y="136" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="15" fill="#e8f1f2">$ apass verify forgessa.vcf</text></g>
-<rect x="275" y="121" width="9" height="19" fill="#46f2a0" class="blink" style="animation:blink 1s steps(1) infinite"/>
-<clipPath id="clip3"><rect x="22" y="148" width="467" height="26"><animate attributeName="width" values="0;467" dur="22000ms" begin="1050ms" fill="freeze"/></rect></clipPath>
-<g clip-path="url(#clip3)"><text x="24" y="166" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="15" fill="#7d92a3">  ok: Forgessa (urn:agent:forgessa), checksum valid</text></g>
+<clipPath id="clip0"><rect x="22" y="58" width="1214" height="26"><animate attributeName="width" values="0;1214" dur="56000ms" begin="0ms" fill="freeze"/></rect></clipPath>
+<g clip-path="url(#clip0)"><text x="24" y="76" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="15" fill="#e8f1f2">$ apass new --name &quot;PLC Service Agent&quot; --ans ans://v1.0.0.plc-service.example.com --domain example.com --expires 2028-01-08 -o plc.vcf</text></g>
+<rect x="1238" y="61" width="9" height="19" fill="#46f2a0" class="blink" style="animation:blink 1s steps(1) infinite"/>
+<clipPath id="clip1"><rect x="22" y="88" width="494" height="26"><animate attributeName="width" values="0;494" dur="23000ms" begin="350ms" fill="freeze"/></rect></clipPath>
+<g clip-path="url(#clip1)"><text x="24" y="106" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="15" fill="#7d92a3">  wrote plc.vcf (509 bytes, checksum 33fc58aeb3aeb247)</text></g>
+<clipPath id="clip2"><rect x="22" y="118" width="206" height="26"><animate attributeName="width" values="0;206" dur="10000ms" begin="700ms" fill="freeze"/></rect></clipPath>
+<g clip-path="url(#clip2)"><text x="24" y="136" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="15" fill="#e8f1f2">$ apass verify plc.vcf</text></g>
+<rect x="230" y="121" width="9" height="19" fill="#46f2a0" class="blink" style="animation:blink 1s steps(1) infinite"/>
+<clipPath id="clip3"><rect x="22" y="148" width="575" height="26"><animate attributeName="width" values="0;575" dur="27000ms" begin="1050ms" fill="freeze"/></rect></clipPath>
+<g clip-path="url(#clip3)"><text x="24" y="166" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="15" fill="#7d92a3">  ok: PLC Service Agent (urn:agent:plc-service), checksum valid</text></g>
+<clipPath id="clip4"><rect x="22" y="178" width="188" height="26"><animate attributeName="width" values="0;188" dur="9000ms" begin="1400ms" fill="freeze"/></rect></clipPath>
+<g clip-path="url(#clip4)"><text x="24" y="196" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="15" fill="#e8f1f2">$ apass show plc.vcf</text></g>
+<rect x="212" y="181" width="9" height="19" fill="#46f2a0" class="blink" style="animation:blink 1s steps(1) infinite"/>
+<clipPath id="clip5"><rect x="22" y="208" width="467" height="26"><animate attributeName="width" values="0;467" dur="22000ms" begin="1750ms" fill="freeze"/></rect></clipPath>
+<g clip-path="url(#clip5)"><text x="24" y="226" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="15" fill="#7d92a3">  X-AGENT-ANS: ans://v1.0.0.plc-service.example.com</text></g>
 <rect x="0" y="0" width="760" height="44" fill="#46f2a0" opacity="0.05" class="scan" style="animation:scan 5.5s linear infinite"/>
 </svg>

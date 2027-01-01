@@ -2,14 +2,15 @@
 /// Zero dependencies (std only): parse, create, verify (FNV-1a 64 integrity checksum), show, export JSON.
 namespace apass
 
-const VERSION: str = "0.1.0"
+const VERSION: str = "0.3.0"
 
 const USAGE: str = """
 apass — agent passport: vCard 4.0 identity cards for AI agents (zero dependencies)
 
 Usage:
   apass new --name N [--id ID] [--role R] [--org O] [--profile P] [--tools a,b]
-            [--caps fs,net] [--endpoint E] [--model M] [--note S] -o FILE
+            [--caps fs,net] [--endpoint E] [--model M] [--ans NAME] [--domain D]
+            [--expires ISO8601] [--note S] -o FILE
   apass show FILE
   apass verify FILE
   apass sign FILE
@@ -17,8 +18,11 @@ Usage:
   apass help | --version
 
 The card is a standard vCard 4.0 (BEGIN:VCARD / VERSION:4.0 / FN / UID / END:VCARD) with
-X-AGENT-* extensions: PROFILE, TOOLS, CAPS, ENDPOINT, MODEL, NOTE and CHECKSUM (FNV-1a 64
-over the canonical lines, not a cryptographic signature). Long lines are folded at 75 octets.
+X-AGENT-* extensions: PROFILE, TOOLS, CAPS, ENDPOINT, MODEL, ANS, DOMAIN, EXPIRES, REVOKED,
+NOTE and CHECKSUM (FNV-1a 64 over the canonical lines — integrity, not authentication).
+--expires takes an ISO 8601 UTC date (YYYY-MM-DD, valid through that UTC day) or instant
+(YYYY-MM-DDTHH:MM:SSZ). X-AGENT-REVOKED is an optional free-text field (date/reason) added to
+the file by hand or with sign; verify rejects it. Long lines are folded at 75 octets.
 """
 
 @derive(std.Eq)
@@ -163,7 +167,93 @@ pub fn parse_card(text: str) -> Result<Card, Fail> {
     .Ok(Card { props: props })
 }
 
-/// Check a card: required fields, version, checksum; returns the list of problems.
+/// One ASCII decimal digit at byte offset, or None.
+fn digit_at(s: str, at: u64) -> Option<u64> {
+    if at >= s.len {
+        return .None
+    }
+    let b: u8 = s.byte(at)
+    if b >= 48u8 && b <= 57u8 {
+        .Some(b.to_u64() - 48u64)
+    } else {
+        .None
+    }
+}
+
+fn two_digits(s: str, at: u64) -> Option<u64> {
+    match digit_at(s.clone(), at) {
+        .Some(hi) => match digit_at(s.clone(), at + 1u64) {
+            .Some(lo) => .Some(hi * 10u64 + lo),
+            .None => .None,
+        },
+        .None => .None,
+    }
+}
+
+fn parse_date_days(s: str) -> Option<i64> {
+    let d = std.time.parse_date(s.clone()) catch {
+        std.Malformed { .. } => { return .None },
+    }
+    .Some(std.time.days_from_civil(d))
+}
+
+/// Parse an ISO 8601 UTC expiry into Unix seconds: the instant the card stops being valid.
+/// Accepts YYYY-MM-DD (valid through that whole UTC day: expires at 00:00:00Z next day) and
+/// YYYY-MM-DDTHH:MM:SS[.frac]Z. Returns None for anything else (including non-UTC offsets).
+pub fn parse_expires(s: str) -> Option<i64> {
+    if s.len() == 10u64 {
+        return match parse_date_days(s.clone()) {
+            .Some(days) => .Some(days * 86400i64 + 86400i64),
+            .None => .None,
+        }
+    }
+    if s.len() < 20u64 || !std.text.ends_with(s.clone(), "Z") || s.byte(10u64) != 84u8 {
+        return .None
+    }
+    if s.byte(13u64) != 58u8 || s.byte(16u64) != 58u8 || s.byte(19u64) != 90u8 && s.byte(19u64) != 46u8 {
+        return .None
+    }
+    let date_part: str = s[0..10u64].clone()
+    let days: i64 = match parse_date_days(date_part) {
+        .Some(v) => v,
+        .None => { return .None },
+    }
+    let hh: u64 = match two_digits(s.clone(), 11u64) {
+        .Some(v) => v,
+        .None => { return .None },
+    }
+    let mm: u64 = match two_digits(s.clone(), 14u64) {
+        .Some(v) => v,
+        .None => { return .None },
+    }
+    let ss: u64 = match two_digits(s.clone(), 17u64) {
+        .Some(v) => v,
+        .None => { return .None },
+    }
+    if hh > 23u64 || mm > 59u64 || ss > 60u64 {
+        return .None
+    }
+    // optional fractional seconds: '.' followed by at least one digit, then 'Z'
+    if s.byte(19u64) == 46u8 {
+        if s.len() < 22u64 {
+            return .None
+        }
+        let k: u64 = 20u64
+        while k < s.len() - 1u64 {
+            match digit_at(s.clone(), k) {
+                .Some(_) => (),
+                .None => { return .None },
+            }
+            k += 1u64
+        }
+    } else if s.len() != 20u64 {
+        return .None
+    }
+    .Some(days * 86400i64 + hh.to_i64() * 3600i64 + mm.to_i64() * 60i64 + ss.to_i64())
+}
+
+/// Check a card: required fields, version, checksum, field format, revocation; returns the
+/// list of problems. Expiry against the wall clock is `verify_card_at`.
 pub fn verify_card(c: Card) -> Vec<str> {
     let problems = Vec.new<str>()
     let version: str = field(c.clone(), "VERSION")
@@ -186,7 +276,36 @@ pub fn verify_card(c: Card) -> Vec<str> {
             problems.push("checksum mismatch: stored '${stored}', computed '${want}'")
         }
     }
+    let expires: str = field(c.clone(), "X-AGENT-EXPIRES")
+    if !expires.is_empty() && parse_expires(expires.clone()).is_none() {
+        problems.push("X-AGENT-EXPIRES is not a valid ISO 8601 UTC date/time: '${expires}'")
+    }
+    let revoked: str = field(c.clone(), "X-AGENT-REVOKED")
+    if !revoked.is_empty() {
+        problems.push("revoked: card carries X-AGENT-REVOKED: ${revoked}")
+    }
     problems
+}
+
+/// `verify_card` plus the wall-clock expiry check: an X-AGENT-EXPIRES in the past is an error.
+pub fn verify_card_at(c: Card, now_unix: i64) -> Vec<str> {
+    let problems: Vec<str> = verify_card(c.clone())
+    let expires: str = field(c.clone(), "X-AGENT-EXPIRES")
+    if !expires.is_empty() {
+        match parse_expires(expires.clone()) {
+            .Some(ts) => {
+                if now_unix >= ts {
+                    problems.push("expired: X-AGENT-EXPIRES ${expires} is in the past")
+                }
+            }
+            .None => (), // already reported by verify_card
+        }
+    }
+    problems
+}
+
+fn now_unix() -> i64 needs { std.sys.Clock } {
+    std.time.wall_ns() / 1000000000i64
 }
 
 fn field(c: Card, key: str) -> str {
@@ -264,6 +383,9 @@ pub fn main() -> u8 {
             let caps: str = ""
             let endpoint: str = ""
             let model: str = ""
+            let ans: str = ""
+            let domain: str = ""
+            let expires: str = ""
             let note: str = ""
             let out_file: str = ""
             let i: u64 = 1u64
@@ -292,6 +414,12 @@ pub fn main() -> u8 {
                     endpoint = v
                 } else if a == "--model" {
                     model = v
+                } else if a == "--ans" {
+                    ans = v
+                } else if a == "--domain" {
+                    domain = v
+                } else if a == "--expires" {
+                    expires = v
                 } else if a == "--note" {
                     note = v
                 } else if a == "-o" {
@@ -304,6 +432,10 @@ pub fn main() -> u8 {
             }
             if name.is_empty() || out_file.is_empty() {
                 std.sys.Stdio.eprintln("apass: new needs --name and -o FILE")
+                return 2u8
+            }
+            if !expires.is_empty() && parse_expires(expires.clone()).is_none() {
+                std.sys.Stdio.eprintln("apass: --expires must be ISO 8601 UTC (YYYY-MM-DD or YYYY-MM-DDTHH:MM:SSZ), got '${expires}'")
                 return 2u8
             }
             let props = Vec.new<(str, str)>()
@@ -330,6 +462,15 @@ pub fn main() -> u8 {
             }
             if !model.is_empty() {
                 props.push(("X-AGENT-MODEL".clone(), model.clone()))
+            }
+            if !ans.is_empty() {
+                props.push(("X-AGENT-ANS".clone(), ans.clone()))
+            }
+            if !domain.is_empty() {
+                props.push(("X-AGENT-DOMAIN".clone(), domain.clone()))
+            }
+            if !expires.is_empty() {
+                props.push(("X-AGENT-EXPIRES".clone(), expires.clone()))
             }
             if !note.is_empty() {
                 props.push(("X-AGENT-NOTE".clone(), note.clone()))
@@ -368,7 +509,7 @@ pub fn main() -> u8 {
             let out = ""
             out.push("FN: ${field(card.clone(), "FN")}\n")
             out.push("UID: ${field(card.clone(), "UID")}\n")
-            for key in ["TITLE".clone(), "ORG".clone(), "X-AGENT-PROFILE".clone(), "X-AGENT-TOOLS".clone(), "X-AGENT-CAPS".clone(), "X-AGENT-ENDPOINT".clone(), "X-AGENT-MODEL".clone(), "X-AGENT-NOTE".clone(), "X-AGENT-CHECKSUM".clone()] {
+            for key in ["TITLE".clone(), "ORG".clone(), "X-AGENT-PROFILE".clone(), "X-AGENT-TOOLS".clone(), "X-AGENT-CAPS".clone(), "X-AGENT-ENDPOINT".clone(), "X-AGENT-MODEL".clone(), "X-AGENT-ANS".clone(), "X-AGENT-DOMAIN".clone(), "X-AGENT-EXPIRES".clone(), "X-AGENT-REVOKED".clone(), "X-AGENT-NOTE".clone(), "X-AGENT-CHECKSUM".clone()] {
                 let v: str = field(card.clone(), key.clone())
                 if !v.is_empty() {
                     out.push("${key}: ${v}\n")
@@ -377,7 +518,10 @@ pub fn main() -> u8 {
             return emit(out)
         }
         if cmd == "verify" {
-            let problems: Vec<str> = verify_card(card.clone())
+            if field(card.clone(), "X-AGENT-SIGNATURE").is_empty() {
+                std.sys.Stdio.eprintln("note: X-AGENT-CHECKSUM is an FNV-1a integrity checksum, not authentication — this card is unsigned (no X-AGENT-SIGNATURE)")
+            }
+            let problems: Vec<str> = verify_card_at(card.clone(), now_unix())
             if problems.len() == 0u64 {
                 return emit("ok: ${field(card.clone(), "FN")} (${field(card.clone(), "UID")}), checksum valid\n")
             }

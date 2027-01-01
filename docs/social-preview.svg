@@ -1,10 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 640" width="1280" height="640" role="img"><title>social</title><rect width="1280" height="640" fill="#0a0c0f"/><g transform="translate(0 160)">
-<title>agent passport · vCard 4.0 identity cards for agents</title>
+<title>apass</title>
+<style>@keyframes scan{from{transform:translateY(-40px)}to{transform:translateY(360px)}}@keyframes blink{0%,49%{opacity:1}50%,100%{opacity:0}}@keyframes pulse{0%,100%{opacity:.35}50%{opacity:1}}@keyframes dash{to{stroke-dashoffset:-64}}@keyframes draw{to{stroke-dashoffset:0}}@keyframes fadein{from{opacity:0}to{opacity:1}}@keyframes grow{from{transform:scaleY(0)}}@keyframes spin{to{transform:rotate(360deg)}}@keyframes drift{0%,100%{transform:translateX(0)}50%{transform:translateX(14px)}}@keyframes breathe{0%,100%{opacity:.82}50%{opacity:1}}@keyframes shimmer{0%{transform:translateX(0) skewX(-18deg)}100%{transform:translateX(340px) skewX(-18deg)}}</style>
 <defs>
 <linearGradient id="rbg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#171c22"/><stop offset="0.65" stop-color="#0e1318"/><stop offset="1" stop-color="#0a0d11"/></linearGradient>
 <pattern id="rscan" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="4" height="1" fill="#ffffff" opacity="0.035"/></pattern>
-<pattern id="haz" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="12" height="12" fill="#0a0d11"/><rect width="6" height="12" fill="std only"/></pattern>
-<radialGradient id="rglow" cx="0.86" cy="0.5" r="0.5"><stop offset="0" stop-color="std only" stop-opacity="0.22"/><stop offset="1" stop-color="std only" stop-opacity="0"/></radialGradient>
+<pattern id="haz" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="12" height="12" fill="#0a0d11"/><rect width="6" height="12" fill="#ff8a1f"/></pattern>
+<radialGradient id="rglow" cx="0.86" cy="0.5" r="0.5"><stop offset="0" stop-color="#ff8a1f" stop-opacity="0.22"/><stop offset="1" stop-color="#ff8a1f" stop-opacity="0"/></radialGradient>
 <clipPath id="rclip"><rect width="1280" height="320" rx="10"/></clipPath>
 </defs>
 <g clip-path="url(#rclip)">
@@ -12,17 +13,20 @@
 <rect width="1280" height="320" fill="url(#rscan)"/>
 <rect width="1280" height="320" fill="url(#rglow)"/>
 <rect x="0" y="302" width="1280" height="18" fill="url(#haz)" opacity="0.9"/>
-<rect x="0" y="0" width="8" height="320" fill="std only"/>
-<path d="M8 0 H140 L124 22 H8 Z" fill="std only" opacity="0.9"/>
-<text x="20" y="15" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="11" letter-spacing="2" fill="#0a0d11" font-weight="700">RIG // apass</text>
+<rect x="0" y="0" width="8" height="320" fill="#ff8a1f"/>
+<path d="M8 0 H299 L283 22 H8 Z" fill="#ff8a1f" opacity="0.9"/>
+<text x="20" y="15" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="11" letter-spacing="2" fill="#0a0d11" font-weight="700">// AGENT PASSPORT // ANS-READY</text>
 <text x="64" y="74" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" letter-spacing="3" fill="#8b98a6">// KOSTYA.P // RIG-LINK // SECTOR 7</text>
-<text x="64" y="168" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="28" font-weight="700" fill="#e2ddd2">agent passport · vCard 4.0 identity cards for agents</text>
-<rect x="64" y="184" width="120" height="4" fill="std only"/>
-<text x="64" y="220" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="19" fill="#8b98a6">vcard,agents,identity,cli</text>
-<path d="M64 246 H129 L139 261 L129 276 H64 L74 261 Z" fill="#0f141a" stroke="std only" stroke-width="1.2"/>
-<text x="82" y="266" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" fill="#e2ddd2">apass</text>
-<g transform="translate(1064 84)"><path d="M56 0 L104 28 V84 L56 112 L8 84 V28 Z" fill="#0a0d11" stroke="std only" stroke-width="2"/><g transform="translate(28 28) scale(0.875)"><g fill="none" stroke="#7d92a3" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="32" cy="32" r="20"/><path d="M32 21 V35"/><circle cx="32" cy="42" r="1.8" fill="#7d92a3" stroke="none"/></g></g></g>
-<polyline points="0,290 300,290 316,282 332,298 348,270 364,290 900,290 916,284 932,296 948,290 1280,290" fill="none" stroke="std only" stroke-width="1.6" opacity="0.55"/>
+<text x="64" y="168" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="62" font-weight="700" fill="#e2ddd2">apass</text>
+<rect x="269" y="110" width="31" height="54" fill="#ff8a1f" style="animation:blink 1.2s steps(1) infinite"/>
+<rect x="64" y="184" width="120" height="4" fill="#ff8a1f"/>
+<text x="64" y="220" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="19" fill="#8b98a6">agent passport · vCard 4.0 identity cards for agents · ANS-ready</text>
+<path d="M64 246 H113 L123 261 L113 276 H64 L74 261 Z" fill="#0f141a" stroke="#ff8a1f" stroke-width="1.2"/>
+<text x="82" y="266" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" fill="#e2ddd2">ANS</text>
+<path d="M135 246 H231 L241 261 L231 276 H135 L145 261 Z" fill="#0f141a" stroke="#ff8a1f" stroke-width="1.2"/>
+<text x="153" y="266" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" fill="#e2ddd2">vCard 4.0</text>
+<g transform="translate(1064 84)"><path d="M56 0 L104 28 V84 L56 112 L8 84 V28 Z" fill="#0a0d11" stroke="#ff8a1f" stroke-width="2"/><g transform="translate(28 28) scale(0.875)"><g fill="none" stroke="#46f2a0" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><rect x="11" y="7" width="42" height="50" rx="4"/><rect x="17" y="14" width="14" height="16" rx="2"/><path d="M37 17 H47 M37 24 H45"/><path d="M16 38 H48 M16 45 H48" stroke-dasharray="3 2.5" opacity="0.7"/><path d="M16 51 H40" stroke-dasharray="3 2.5" opacity="0.7"/></g></g></g>
+<polyline points="0,290 300,290 316,282 332,298 348,270 364,290 900,290 916,284 932,296 948,290 1280,290" fill="none" stroke="#ff8a1f" stroke-width="1.6" opacity="0.55" stroke-dasharray="900 900" style="animation:draw 3.2s ease-out both"/>
 <text x="1216" y="288" text-anchor="end" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="11" letter-spacing="2" fill="#8b98a6">v0.9.4 // ONLINE</text>
 </g>
 </g></svg>

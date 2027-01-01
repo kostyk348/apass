@@ -141,3 +141,108 @@ test "long note survives folding: spaces at the fold boundary are kept" {
         .Err(_) => { assert false }
     }
 }
+
+fn base_props() -> Vec<(str, str)> {
+    let props = Vec.new<(str, str)>()
+    props.push(("VERSION".clone(), "4.0".clone()))
+    props.push(("FN".clone(), "Forgessa".clone()))
+    props.push(("UID".clone(), "urn:agent:forgessa".clone()))
+    props
+}
+
+fn expires_at(s: str) -> i64 {
+    parse_expires(s.clone()) ?? 0i64
+}
+
+test "ANS fields round-trip: X-AGENT-ANS, DOMAIN, EXPIRES" {
+    let props = base_props()
+    props.push(("X-AGENT-ANS".clone(), "ans://v1.0.0.plc-service.example.com".clone()))
+    props.push(("X-AGENT-DOMAIN".clone(), "example.com".clone()))
+    props.push(("X-AGENT-EXPIRES".clone(), "2099-12-31".clone()))
+    let c: Card = Card { props: props }
+    let text: str = serialize(c.clone())
+    let back: Card = parse_card(text.clone())?
+    assert field(back.clone(), "X-AGENT-ANS".clone()) == "ans://v1.0.0.plc-service.example.com"
+    assert field(back.clone(), "X-AGENT-DOMAIN".clone()) == "example.com"
+    assert field(back.clone(), "X-AGENT-EXPIRES".clone()) == "2099-12-31"
+    assert verify_card_at(back, expires_at("2027-01-01".clone())).len() == 0u64
+}
+
+test "parse_expires accepts UTC date and instant, rejects garbage" {
+    assert expires_at("2027-01-08".clone()) == expires_at("2027-01-09T00:00:00Z".clone())
+    assert expires_at("2027-01-08T12:00:00Z".clone()) + 43200i64 == expires_at("2027-01-08".clone())
+    assert parse_expires("2027-13-01".clone()).is_none()
+    assert parse_expires("2027-02-30".clone()).is_none()
+    assert parse_expires("2027-01-08T12:00:00+02:00".clone()).is_none()
+    assert parse_expires("tomorrow".clone()).is_none()
+    assert parse_expires("2027-01-08T25:00:00Z".clone()).is_none()
+}
+
+test "expired card is rejected by verify_card_at" {
+    let props = base_props()
+    props.push(("X-AGENT-EXPIRES".clone(), "2020-01-01".clone()))
+    let c: Card = Card { props: props }
+    let text: str = serialize(c.clone())
+    let back: Card = parse_card(text.clone())?
+    let before: str = std.text.join(verify_card_at(back.clone(), expires_at("2019-12-31".clone())), " | ")
+    assert before.is_empty()
+    let probs: Vec<str> = verify_card_at(back, expires_at("2020-01-02".clone()))
+    let joined: str = std.text.join(probs, " | ")
+    assert std.text.contains(joined.clone(), "expired")
+    assert std.text.contains(joined.clone(), "X-AGENT-EXPIRES")
+}
+
+test "card with X-AGENT-REVOKED is rejected" {
+    let props = base_props()
+    props.push(("X-AGENT-EXPIRES".clone(), "2099-01-01".clone()))
+    props.push(("X-AGENT-REVOKED".clone(), "2027-01-05T10:00:00Z key compromise".clone()))
+    let c: Card = Card { props: props }
+    let text: str = serialize(c.clone())
+    let back: Card = parse_card(text.clone())?
+    let probs: Vec<str> = verify_card_at(back, expires_at("2027-01-06".clone()))
+    let joined: str = std.text.join(probs, " | ")
+    assert std.text.contains(joined.clone(), "revoked")
+    let static_probs: str = std.text.join(verify_card(parse_card(text)?), " | ")
+    assert std.text.contains(static_probs.clone(), "revoked")
+}
+
+test "verify_card rejects malformed X-AGENT-EXPIRES" {
+    let props = base_props()
+    props.push(("X-AGENT-EXPIRES".clone(), "soon".clone()))
+    let c: Card = Card { props: props }
+    let text: str = serialize(c.clone())
+    let back: Card = parse_card(text.clone())?
+    let probs: str = std.text.join(verify_card(back), " | ")
+    assert std.text.contains(probs.clone(), "not a valid ISO 8601")
+}
+
+test "long new ANS fields fold and unfold without losing bytes" {
+    let host = ""
+    let i: u64 = 0u64
+    while i < 10u64 {
+        host.push("node123456789.".clone())
+        i += 1u64
+    }
+    let ans_val: str = "ans://v1.0.0.${host}".clone()
+    let domain_val: str = "${host}example.com".clone()
+    let props = base_props()
+    props.push(("X-AGENT-ANS".clone(), ans_val.clone()))
+    props.push(("X-AGENT-DOMAIN".clone(), domain_val.clone()))
+    props.push(("X-AGENT-EXPIRES".clone(), "2099-01-01".clone()))
+    let c: Card = Card { props: props }
+    let text: str = serialize(c.clone())
+    for line in std.text.split(text.clone(), "\n") {
+        assert line.len <= 75u64
+    }
+    assert ans_val.len > 75u64
+    let back: Card = parse_card(text.clone())?
+    assert field(back.clone(), "X-AGENT-ANS".clone()) == ans_val
+    assert field(back.clone(), "X-AGENT-DOMAIN".clone()) == domain_val
+    assert verify_card_at(back, expires_at("2027-01-01".clone())).len() == 0u64
+}
+
+test "0.2.0 cards from passports/ still verify" {
+    let legacy = "BEGIN:VCARD\nVERSION:4.0\nFN:Forgessa\nUID:urn:agent:forgessa\nTITLE:App Builder\nORG:Information search\nX-AGENT-PROFILE:forgessa\nX-AGENT-TOOLS:bsvg,bloom,bfm,bedit,bsed,bawk,agent-sidecar\nX-AGENT-CAPS:fs,net,proc\nX-AGENT-ENDPOINT:unix:/run/tadd.sock\nX-AGENT-MODEL:deepseek-v4.1-flash\nX-AGENT-NOTE:Builds working apps from museum finds: Blood repos with tests,\n  smokes and releases.\nX-AGENT-CHECKSUM:FNV1A64:8ecf6055ca980726\nEND:VCARD\n"
+    let card: Card = parse_card(legacy.clone())?
+    assert verify_card_at(card, expires_at("2030-01-01".clone())).len() == 0u64
+}

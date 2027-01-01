@@ -1,0 +1,15 @@
+BEGIN:VCARD
+VERSION:4.0
+FN:PLC Service Agent
+UID:urn:agent:plc-service
+TITLE:PLC diagnostics agent
+ORG:Plant 7 / OT service
+X-AGENT-CAPS:modbus-read,diagnostics
+X-AGENT-ENDPOINT:redoubt://plant-7/unit-1
+X-AGENT-ANS:ans://v1.0.0.plc-service.example.com
+X-AGENT-DOMAIN:example.com
+X-AGENT-EXPIRES:2028-01-08
+X-AGENT-NOTE:Read-only diagnostics passport for PLC unit 1. Writes to the c
+ ontroller require a Redoubt/1 policy and dual control, not this passport.
+X-AGENT-CHECKSUM:FNV1A64:33fc58aeb3aeb247
+END:VCARD
